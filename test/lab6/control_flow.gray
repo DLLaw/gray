@@ -1,0 +1,29 @@
+print "if:";
+if (true) print "yes"; else print "no";
+if (false) print "wrong"; else print "else works";
+
+print "\nwhile:";
+let count = 0;
+while (count < 3) {
+    print count;
+    count = count + 1;
+}
+
+print "\nfor:";
+for (let i = 0; i < 3; i = i + 1) print i;
+
+print "\ndangling else:";
+if (true)
+    if (false) print "wrong";
+    else print "inner else";
+
+print "\ndeclaration with braces:";
+if (true) {
+    let message = "block works";
+    print message;
+}
+
+print "\nlogical:";
+print true or false and false;
+print false and (1 / 0);
+print true or (1 / 0);

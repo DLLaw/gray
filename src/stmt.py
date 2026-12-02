@@ -23,3 +23,15 @@ class LetStmt(Stmt):
 class BlockStmt(Stmt):
     def __init__(self, statements):
         self.statements = statements
+
+class IfStmt(Stmt):
+    def __init__(self, condition, then_branch, else_branch=None):
+        self.condition = condition
+        self.then_branch = then_branch
+        self.else_branch = else_branch
+
+
+class WhileStmt(Stmt):
+    def __init__(self, condition, body):
+        self.condition = condition
+        self.body = body

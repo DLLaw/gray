@@ -2,7 +2,7 @@ import operator
 import sys
 
 from expr import Binary, Grouping, Literal, Unary, Assign, Variable
-from stmt import ExpressionStmt, PrintStmt, BlockStmt, LetStmt
+from stmt import ExpressionStmt, PrintStmt, BlockStmt, LetStmt, IfStmt, WhileStmt
 
 class Environment:
     def __init__(self, outer=None):
@@ -42,6 +42,29 @@ class Evaluator:
                     value = self.evaluate(statement.initializer)
                 if not self.had_error:
                     self.environment.values[statement.name.lexeme] = value
+
+            elif isinstance(statement, IfStmt):
+                condition = self.evaluate(statement.condition)
+                if self.had_error:
+                    return
+
+                if self.truthy(condition):
+                    self.execute_statements([statement.then_branch])
+                elif statement.else_branch is not None:
+                    self.execute_statements([statement.else_branch])
+
+            elif isinstance(statement, WhileStmt):
+                while True:
+                    condition = self.evaluate(statement.condition)
+                    if self.had_error:
+                        return
+
+                    if not self.truthy(condition):
+                        break
+
+                    self.execute_statements([statement.body])
+                    if self.had_error:
+                        return
 
             else:
                 value = self.evaluate(statement.expression)

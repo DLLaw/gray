@@ -2,7 +2,7 @@ import sys
 
 from expr import Binary, Grouping, Literal, Unary, Assign, Variable
 from token_type import TokenType
-from stmt import ExpressionStmt, PrintStmt, BlockStmt, LetStmt
+from stmt import ExpressionStmt, PrintStmt, BlockStmt, LetStmt, IfStmt, WhileStmt
 
 
 class ParseError(Exception):
@@ -56,6 +56,15 @@ class Parser:
         return BlockStmt(statements)
 
     def statement(self):
+        if self.match(TokenType.IF):
+            return self.if_statement()
+
+        if self.match(TokenType.WHILE):
+            return self.while_statement()
+
+        if self.match(TokenType.FOR):
+            return self.for_statement()
+
         if self.match(TokenType.LEFT_BRACE):
             return self.block()
 
@@ -84,7 +93,7 @@ class Parser:
                 return
 
             if self.peek().type in (
-                TokenType.LET, TokenType.PRINT, TokenType.LEFT_BRACE):
+                TokenType.LET, TokenType.PRINT, TokenType.LEFT_BRACE, TokenType.IF, TokenType.WHILE, TokenType.FOR):
                 return
 
             if self.advance().type == TokenType.SEMICOLON:
@@ -145,6 +154,86 @@ class Parser:
             TokenType.MUL,
             TokenType.DIV,
         )
+
+    def if_statement(self):
+        self.consume(TokenType.LEFT_PAREN, "Expected '(' after 'if'.")
+        condition = self.expression()
+        self.consume(TokenType.RIGHT_PAREN, "Expected ')' after condition.")
+
+        then_branch = self.statement()
+        else_branch = None
+
+        if self.match(TokenType.ELSE):
+            else_branch = self.statement()
+
+        return IfStmt(condition, then_branch, else_branch)
+
+    def while_statement(self):
+        self.consume(TokenType.LEFT_PAREN, "Expected '(' after 'while'.")
+        condition = self.expression()
+        self.consume(TokenType.RIGHT_PAREN, "Expected ')' after condition.")
+        body = self.statement()
+
+        return WhileStmt(condition, body)
+
+    def for_statement(self):
+        self.consume(TokenType.LEFT_PAREN, "Expected '(' after 'for'.")
+
+        if self.match(TokenType.SEMICOLON):
+            initializer = None
+
+        elif self.match(TokenType.LET):
+            name = self.consume(
+                TokenType.IDENTIFIER,
+                "Expected a variable name after 'let'.",
+            )
+            value = None
+            if self.match(TokenType.EQUAL):
+                value = self.expression()
+
+            self.consume(
+                TokenType.SEMICOLON,
+                "Expected ';' after for initializer.",
+            )
+            initializer = LetStmt(name, value)
+
+        else:
+            value = self.expression()
+            self.consume(
+                TokenType.SEMICOLON,
+                "Expected ';' after for initializer.",
+            )
+            initializer = ExpressionStmt(value)
+
+        condition = Literal(True)
+        if not self.check(TokenType.SEMICOLON):
+            condition = self.expression()
+
+        self.consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after for condition.",
+        )
+
+        increment = None
+        if not self.check(TokenType.RIGHT_PAREN):
+            increment = self.expression()
+
+        self.consume(
+            TokenType.RIGHT_PAREN,
+            "Expected ')' after for clauses.",
+        )
+
+        body = self.statement()
+
+        if increment is not None:
+            body = BlockStmt([body, ExpressionStmt(increment)])
+
+        body = WhileStmt(condition, body)
+
+        if initializer is not None:
+            body = BlockStmt([initializer, body])
+
+        return body
 
     def binary_chain(self, operand_rule, *operator_types):
         expression = operand_rule()
