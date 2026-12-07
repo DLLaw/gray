@@ -66,3 +66,14 @@ class Assign(Expr):
 
     def __str__(self):
         return f"(= {self.name.lexeme} {self.value})"
+
+class Call(Expr):
+    def __init__(self, callee, paren, arguments):
+        self.callee = callee
+        self.paren = paren
+        self.arguments = arguments
+
+    def __str__(self):
+        parts = [str(self.callee)]
+        parts.extend(str(argument) for argument in self.arguments)
+        return f"(call {' '.join(parts)})"

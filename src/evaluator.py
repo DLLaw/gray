@@ -1,8 +1,8 @@
 import operator
 import sys
 
-from expr import Binary, Grouping, Literal, Unary, Assign, Variable
-from stmt import ExpressionStmt, PrintStmt, BlockStmt, LetStmt, IfStmt, WhileStmt
+from expr import Binary, Grouping, Literal, Unary, Assign, Variable, Call
+from stmt import ExpressionStmt, PrintStmt, BlockStmt, LetStmt, IfStmt, WhileStmt, FunctionStmt, ReturnStmt
 
 class Environment:
     def __init__(self, outer=None):
@@ -17,10 +17,75 @@ class Environment:
             scope = scope.outer
         return None
 
+class ReturnSignal(Exception):
+    def __init__(self, value):
+        self.value = value
+
+
+class EvaluationStopped(Exception):
+    pass
+
+
+class GrayFunction:
+    def __init__(self, declaration, closure):
+        self.declaration = declaration
+        self.closure = closure
+
+    def call(self, evaluator, arguments):
+        previous = evaluator.environment
+        evaluator.environment = Environment(self.closure)
+
+        for parameter, argument in zip(self.declaration.params, arguments):
+            evaluator.environment.values[parameter.lexeme] = argument
+
+        result = None
+        try:
+            evaluator.execute_statements(self.declaration.body)
+        except ReturnSignal as signal:
+            result = signal.value
+        finally:
+            evaluator.environment = previous
+
+        if evaluator.had_error:
+            raise EvaluationStopped()
+
+        return result
+
+    def arity(self):
+        return len(self.declaration.params)
+
+    def __str__(self):
+        return f"<fn {self.declaration.name.lexeme}>"
+
+class NativeFunction:
+    def __init__(self, name):
+        self.name = name
+
+    def arity(self):
+        return 1
+
+    def call(self, evaluator, arguments):
+        value = arguments[0]
+
+        if self.name == "isInteger":
+            return (
+                type(value) is int
+                or (type(value) is float and value.is_integer())
+            )
+
+        raise RuntimeError(str(value))
+
+    def __str__(self):
+        return f"<native {self.name}>"
+
+
 class Evaluator:
     def __init__(self):
         self.had_error = False
         self.environment = Environment()
+        self.environment.values["isInteger"] = NativeFunction("isInteger")
+        self.environment.values["error"] = NativeFunction("error")
+
 
     def execute(self, statements):
         self.had_error = False
@@ -66,6 +131,17 @@ class Evaluator:
                     if self.had_error:
                         return
 
+            elif isinstance(statement, FunctionStmt):
+                function = GrayFunction(statement, self.environment)
+                self.environment.values[statement.name.lexeme] = function
+
+            elif isinstance(statement, ReturnStmt):
+                value = None
+                if statement.value is not None:
+                    value = self.calculate(statement.value)
+                raise ReturnSignal(value)
+
+
             else:
                 value = self.evaluate(statement.expression)
                 if not self.had_error and isinstance(statement, PrintStmt):
@@ -77,6 +153,9 @@ class Evaluator:
         self.had_error = False
         try:
             return self.calculate(expression)
+        except EvaluationStopped:
+            self.had_error = True
+            return None
         except (RuntimeError, ArithmeticError) as error:
             self.had_error = True
             print(f"Runtime error: {error}", file=sys.stderr)
@@ -150,6 +229,27 @@ class Evaluator:
                 return value
 
             return scope.values[name.lexeme]
+
+        if isinstance(expression, Call):
+            function = self.calculate(expression.callee)
+
+            if not isinstance(function, (GrayFunction, NativeFunction)):
+                self.error(expression.paren, "Can only call functions.")
+
+            arguments = [
+                self.calculate(argument)
+                for argument in expression.arguments
+            ]
+
+            expected = function.arity()
+            if len(arguments) != expected:
+                self.error(
+                    expression.paren,
+                    f"Expected {expected} arguments but got {len(arguments)}.",
+                )
+
+            return function.call(self, arguments)
+
 
         raise RuntimeError("Unknown expression.")
 

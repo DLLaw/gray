@@ -1,0 +1,31 @@
+fn isPrime(number) {
+    if (!isInteger(number)) {
+        error("Expected a positive integer.");
+    }
+
+    if (number <= 0) {
+        error("Expected a positive integer.");
+    }
+
+    if (number == 1) return false;
+
+    let divisor = 2;
+    while (divisor * divisor <= number) {
+        let remainder = number;
+
+        while (remainder >= divisor) {
+            remainder = remainder - divisor;
+        }
+
+        if (remainder == 0) return false;
+
+        divisor = divisor + 1;
+    }
+
+    return true;
+}
+
+print isPrime(2);
+print isPrime(1021);
+print isPrime(1023);
+print isPrime(9);
